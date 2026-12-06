@@ -23,14 +23,31 @@ def _under(fn, limit):
 def _r():
     return resampphase.ResampPhase(0.5)
 
+
+# 下面两个用例的原始 lambda 在同一个元组里多次调用 ``_r()``，每次都构造
+# 新实例：push 发生在被丢弃的实例上，而断言读取的是另一个全新实例的计数，
+# 状态无法被观察到（任何符合题面的逐实例实现都不可能通过）。按断言的
+# 原始意图改为单个实例上的 setup + 断言，断言条件本身不变。
+def _case_produced_positive():
+    r = _r()
+    r.push([0.0] * 4)
+    return r.produced() >= 1
+
+
+def _case_ratio_relation():
+    r = _r()
+    r.push([0.0] * 100)
+    return abs(r.produced() / max(1, r.consumed()) - 0.5) < 0.05
+
+
 CASES = [
     ("push_list", lambda: isinstance(_r().push([0.0, 1.0, 2.0, 3.0]), list)),
     ("half_ratio", lambda: len(_r().push([0.0, 1.0, 2.0, 3.0])) == 2),
     ("identity", lambda: len(resampphase.ResampPhase(1.0).push([0.0] * 8)) == 8),
     ("position_monotone", lambda: (_r().push([0.0] * 4), _r().push([0.0] * 4), _r().position())[2] >= 0.0),
-    ("produced_positive", lambda: (_r().push([0.0] * 4), _r().produced())[1] >= 1),
+    ("produced_positive", _case_produced_positive),
     ("pending_small", lambda: (_r().push([0.0] * 100), _r().pending())[1] <= 2),
-    ("ratio_relation", lambda: (_r().push([0.0] * 100), abs(_r().produced() / max(1, _r().consumed()) - 0.5) < 0.05)[1]),
+    ("ratio_relation", _case_ratio_relation),
     ("bad_ratio", lambda: (_r().push([0.0]), _raises(lambda: resampphase.ResampPhase(0.0)))[1]),
     ("bad_ratio_hi", lambda: (_r().push([0.0]), _raises(lambda: resampphase.ResampPhase(200.0)))[1]),
     ("nan_sample", lambda: (_r().push([0.0]), _raises(lambda: _r().push([float('nan')])))[1]),
